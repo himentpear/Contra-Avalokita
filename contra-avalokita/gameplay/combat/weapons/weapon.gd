@@ -12,6 +12,13 @@ signal struck(target: Area2D, damage: float)
 @export var trail_width := 7.0
 @export var horizontal_hitbox_size := Vector2(36,13)
 @export var horizontal_hitbox_offset := Vector2(25,-42)
+@export_group("Target Assist")
+@export var reach := 56.0
+@export var extra_range := 14.0
+@export var max_correction := 14.0
+@export var tracking_duration := 0.08
+@export var vertical_range := 24.0
+@export_group("")
 var attack_stage := 0
 var trail_points: Array[Vector2] = []
 var trail_remaining := 0.0

@@ -19,11 +19,14 @@ SEALS_PATH = ROOT / "assets/kinetic_typography/seal_states.png"
 STATES_PATH = ROOT / "assets/kinetic_typography/glyph_states.png"
 OPENING_PATH = ROOT / "assets/kinetic_typography/opening_states.png"
 CYCLE_PATH = ROOT / "assets/kinetic_typography/glyph_cycle.png"
+SIX_REALM_ATLAS_PATH = ROOT / "assets/kinetic_typography/six_realm_symbols.png"
 ACTIVE_INDEX_PATH = ROOT / "assets/kinetic_typography/state_active_index.png"
 CLOCK_PATH = ROOT / "assets/kinetic_typography/glyph_clock.png"
 WHITE_CELLS_PATH = ROOT / "assets/kinetic_typography/white_edge_cells.png"
 WHITE_INDEX_PATH = ROOT / "assets/kinetic_typography/white_edge_index.png"
 OUTPUT = ROOT / "artifacts/kinetic_typography/glyph_generation_iteration.gif"
+SIX_REALM_OUTPUT = (ROOT / "artifacts/kinetic_typography/"
+                    "six_realm_generation_iteration.gif")
 SIDE = 720
 GRID = 13
 TILE = 55
@@ -35,6 +38,7 @@ GLYPH_HZ = 30
 OPENING_FRAMES = 16
 CYCLE_FRAMES = 16
 SEAL_TIMES = STATE_TIMES[9:]
+SEAL_RADII = (65, 125, 175, 190, 193, 193, 180, 85, 0)
 RED = (202, 34, 42)
 WHITE = (245, 244, 239)
 BLACK = (0, 0, 0)
@@ -120,7 +124,8 @@ def sheet_tiles(path: Path, frames: int) -> list[list[Image.Image]]:
 
 
 class GlyphLoop:
-    def __init__(self) -> None:
+    def __init__(self, glyph_set: str = "reference") -> None:
+        self.glyph_set = glyph_set
         if not ATLAS_PATH.exists() or not SEED_PATH.exists():
             raise FileNotFoundError("Extract the atlas first; see README.md")
         atlas = Image.open(ATLAS_PATH).convert("RGBA")
@@ -145,6 +150,23 @@ class GlyphLoop:
             self.tiles.append(cells)
         self.opening = sheet_tiles(OPENING_PATH, OPENING_FRAMES)
         self.cycle = sheet_tiles(CYCLE_PATH, CYCLE_FRAMES)
+        self.realm_icons: list[Image.Image] = []
+        self.realm_red: list[Image.Image] = []
+        self.realm_white: list[Image.Image] = []
+        if glyph_set == "six-realms":
+            realm_sheet = Image.open(SIX_REALM_ATLAS_PATH).convert("RGBA")
+            if realm_sheet.size != (6 * 300, 300):
+                raise ValueError("Six-realm icon atlas must be 1800 x 300")
+            for realm in range(6):
+                icon = realm_sheet.crop((realm * 300, 0, (realm + 1) * 300, 300))
+                self.realm_icons.append(icon)
+                for color, destination in ((RED, self.realm_red),
+                                           (WHITE, self.realm_white)):
+                    alpha = icon.getchannel("A").resize(
+                        (TILE, TILE), Image.Resampling.LANCZOS)
+                    tinted = Image.new("RGBA", (TILE, TILE), color + (0,))
+                    tinted.putalpha(alpha)
+                    destination.append(tinted)
         self.active_index = Image.open(ACTIVE_INDEX_PATH).convert("L")
         if self.active_index.size != (GRID, len(STATE_TIMES) * GRID):
             raise ValueError("State active index must be 13 x 234")
@@ -190,10 +212,36 @@ class GlyphLoop:
         low, high, _ = self.white_index.getpixel((x, frame * GRID + y))
         return low + 256 * high - 1
 
+    def realm_index(self, phase_tick: int, x: int, y: int) -> int:
+        spatial_hash = ((x + 32) * 73856093) ^ ((y + 1) * 19349663)
+        spatial_hash ^= spatial_hash >> 13
+        return (phase_tick + spatial_hash) % 6
+
+    def realm_seal(self, output: Image.Image, seal_index: int) -> None:
+        radius = SEAL_RADII[seal_index]
+        if radius <= 0:
+            return
+        import math
+        draw = ImageDraw.Draw(output)
+        draw.ellipse((360 - radius, 360 - radius,
+                      360 + radius, 360 + radius), outline=RED, width=3)
+        icon_size = round(max(22, min(42, radius * .28)))
+        for realm, icon in enumerate(self.realm_icons):
+            angle = -math.pi * .5 + math.tau * realm / 6
+            px = 360 + math.cos(angle) * radius * .68
+            py = 360 + math.sin(angle) * radius * .68
+            alpha = icon.getchannel("A").resize(
+                (icon_size, icon_size), Image.Resampling.LANCZOS)
+            tinted = Image.new("RGBA", (icon_size, icon_size), RED + (0,))
+            tinted.putalpha(alpha)
+            output.alpha_composite(tinted,
+                                   (round(px - icon_size * .5),
+                                    round(py - icon_size * .5)))
+
     def left(self, t: float) -> Image.Image:
         output = Image.new("RGBA", (SIDE, SIDE), BLACK + (255,))
         tick = glyph_tick(t)
-        if tick < OPENING_FRAMES:
+        if tick < OPENING_FRAMES and self.glyph_set == "reference":
             for y in range(GRID):
                 for x in range(GRID):
                     output.alpha_composite(
@@ -212,22 +260,31 @@ class GlyphLoop:
                 if (t >= 4.0 and white_index < 0 and
                         self.active_index.getpixel((x, index * GRID + y)) == 0):
                     continue
-                tile = (self.white_cells[white_index] if white_index >= 0
-                        else self.cycle[cycle_index(phase_tick, x, y)][y * GRID + x])
+                if self.glyph_set == "six-realms":
+                    realm = self.realm_index(phase_tick, x, y)
+                    tile = (self.realm_white[realm] if white_index >= 0
+                            else self.realm_red[realm])
+                else:
+                    tile = (self.white_cells[white_index] if white_index >= 0
+                            else self.cycle[cycle_index(phase_tick, x, y)][y * GRID + x])
                 output.alpha_composite(tile, (360 + (x - 6) * PITCH - 27,
                                               360 + (y - 6) * PITCH - 27))
-        if t >= 4.0:
-            seal = self.seals[min(range(len(SEAL_TIMES)),
-                                  key=lambda i: abs(t - SEAL_TIMES[i]))]
-            output.alpha_composite(seal, (160, 160))
+        if index >= 9:
+            if self.glyph_set == "six-realms":
+                self.realm_seal(output, index - 9)
+            else:
+                output.alpha_composite(self.seals[index - 9], (160, 160))
             # The seal state is sampled more sparsely than the white flashes.
             # Reapply frame-exact white cells above it to preserve the edge.
             for y in range(GRID):
                 for x in range(GRID):
                     white_index = self.white_override_index(t, x, y)
                     if white_index >= 0:
+                        tile = (self.realm_white[self.realm_index(phase_tick, x, y)]
+                                if self.glyph_set == "six-realms"
+                                else self.white_cells[white_index])
                         output.alpha_composite(
-                            self.white_cells[white_index],
+                            tile,
                             (360 + (x - 6) * PITCH - 27,
                              360 + (y - 6) * PITCH - 27))
         return output
@@ -235,7 +292,9 @@ class GlyphLoop:
     def right(self, t: float) -> Image.Image:
         image = Image.new("RGB", (SIDE, SIDE), (5, 5, 6))
         draw = ImageDraw.Draw(image)
-        draw.text((34, 25), "GLYPH GENERATOR", font=self.font_lg, fill=WHITE)
+        title = ("SIX REALM GENERATOR" if self.glyph_set == "six-realms"
+                 else "GLYPH GENERATOR")
+        draw.text((34, 25), title, font=self.font_lg, fill=WHITE)
         draw.text((35, 65), "ITERATION  /  00..12", font=self.font_md, fill=RED)
         stage = ("01  SEED" if t < .30 else
                  "02  AXIS" if t < 1.3 else
@@ -251,7 +310,7 @@ class GlyphLoop:
         sampled = self.tile_states[state_index(t)]
         for y in range(GRID):
             for x in range(GRID):
-                if tick < OPENING_FRAMES:
+                if tick < OPENING_FRAMES and self.glyph_set == "reference":
                     tile = self.opening[tick][y * GRID + x]
                     extrema = tile.getextrema()
                     state = ("white" if extrema[1][1] > 130 and extrema[2][1] > 130
@@ -306,10 +365,14 @@ class GlyphLoop:
                  if status != "off"),
                 key=lambda i: abs(i // GRID - 6) + abs(i % GRID - glyph_index),
                 default=selected_cell)
-        unit = (self.opening[tick][6 * GRID + 6]
-                if tick < OPENING_FRAMES else
-                self.cycle[cycle_index(phase_tick, selected_cell % GRID,
-                                       selected_cell // GRID)][selected_cell])
+        if self.glyph_set == "six-realms":
+            unit = self.realm_red[self.realm_index(
+                phase_tick, selected_cell % GRID, selected_cell // GRID)]
+        else:
+            unit = (self.opening[tick][6 * GRID + 6]
+                    if tick < OPENING_FRAMES else
+                    self.cycle[cycle_index(phase_tick, selected_cell % GRID,
+                                           selected_cell // GRID)][selected_cell])
         # Revealing the alpha mask documents construction of a single symbol.
         reveal = round(TILE * ((t * 4.0) % 1.0))
         unit = unit.copy()
@@ -336,17 +399,21 @@ class GlyphLoop:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=OUTPUT)
+    parser.add_argument("--output", type=Path, default=None)
+    parser.add_argument("--glyph-set", choices=("reference", "six-realms"),
+                        default="reference")
     parser.add_argument("--fps", type=int, default=30)
     parser.add_argument("--still", type=float, default=None,
                         help="Render one PNG at this point in the loop")
     args = parser.parse_args()
     if args.fps < 1 or args.fps > 30:
         parser.error("--fps must be between 1 and 30")
-    loop = GlyphLoop()
-    args.output.parent.mkdir(parents=True, exist_ok=True)
+    loop = GlyphLoop(args.glyph_set)
+    output = args.output or (SIX_REALM_OUTPUT if args.glyph_set == "six-realms"
+                             else OUTPUT)
+    output.parent.mkdir(parents=True, exist_ok=True)
     if args.still is not None:
-        loop.frame(args.still).save(args.output)
+        loop.frame(args.still).save(output)
         return
     frames = [loop.frame(i / args.fps).quantize(colors=32,
                method=Image.Quantize.FASTOCTREE) for i in range(6 * args.fps)]
@@ -355,10 +422,10 @@ def main() -> None:
     delays = [round((i + 1) * 6000 / len(frames) / 10) * 10 -
               round(i * 6000 / len(frames) / 10) * 10
               for i in range(len(frames))]
-    frames[0].save(args.output, save_all=True, append_images=frames[1:],
+    frames[0].save(output, save_all=True, append_images=frames[1:],
                    duration=delays, loop=0,
                    optimize=True, disposal=2)
-    print(f"Saved {len(frames)} frames to {args.output}")
+    print(f"Saved {len(frames)} frames to {output}")
 
 
 if __name__ == "__main__":

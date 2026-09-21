@@ -6,6 +6,8 @@ const IntentComponentScript = preload("res://gameplay/components/movement/intent
 const MovementComponent = preload("res://scripts/components/movement_component.gd")
 const HealthComponent = preload("res://scripts/components/health_component.gd")
 const CombatComponent = preload("res://scripts/components/combat_component.gd")
+const TargetingComponentScript = preload("res://scripts/components/targeting_component.gd")
+const AttackAssistComponentScript = preload("res://scripts/components/attack_assist_component.gd")
 const AnimationController = preload("res://scripts/components/animation_controller.gd")
 const MudAnimationContextProviderScript = preload("res://scripts/characters/mud/mud_animation_context_provider.gd")
 const MudAnimationProfileResource = preload("res://characters/mud/animation/mud_animation_profile.tres")
@@ -39,6 +41,8 @@ signal jump_executed(source: MudMovementAssist.JumpSource)
 var movement_component: MovementComponent
 var health_component: HealthComponent
 var combat_component: CombatComponent
+var targeting_component: Node
+var attack_assist_component: Node
 var animation_controller: AnimationController
 var animation_context_provider: MudAnimationContextProvider
 var animation_profile: CharacterAnimationProfile
@@ -539,6 +543,12 @@ var _contact_squash_timer := 0.0
 var _flight_stretch_timer := 0.0
 
 func _ready() -> void:
+	# Every non-self MudCharacter can be acquired through its real Hurtbox.
+	if not has_node("TargetAnchor"):
+		var target_anchor := Marker2D.new()
+		target_anchor.name = "TargetAnchor"
+		target_anchor.position = Vector2(0.0, -48.0)
+		add_child(target_anchor)
 	add_to_group(&"player_input_entities")
 	var comp_root: Node = get_node_or_null("Components")
 	if not comp_root:
@@ -616,6 +626,22 @@ func _ready() -> void:
 	combat_component.hit_flash_duration = _hit_flash_duration
 	combat_component.hit_flash_peak = _hit_flash_peak
 	combat_component.hit_flash_color = _hit_flash_color
+
+	if has_node("Components/TargetingComponent"):
+		targeting_component = $Components/TargetingComponent
+	else:
+		targeting_component = TargetingComponentScript.new()
+		targeting_component.name = "TargetingComponent"
+		comp_root.add_child(targeting_component)
+	targeting_component.setup(self)
+
+	if has_node("Components/AttackAssistComponent"):
+		attack_assist_component = $Components/AttackAssistComponent
+	else:
+		attack_assist_component = AttackAssistComponentScript.new()
+		attack_assist_component.name = "AttackAssistComponent"
+		comp_root.add_child(attack_assist_component)
+	attack_assist_component.setup(self, targeting_component)
 
 	$Hurtbox.set_meta("owner_character", self)
 	equipment_controller = weapons
@@ -727,6 +753,19 @@ func set_intent(direction: float, jump := false, attack := false, block := false
 	jump_requested = jump_requested or jump
 	attack_requested = attack_requested or attack
 	block_requested = block
+
+func has_target() -> bool:
+	return is_instance_valid(targeting_component) and targeting_component.has_target()
+
+func get_current_target() -> Node2D:
+	return targeting_component.current_target if has_target() else null
+
+func _apply_targeting_facing() -> void:
+	if not has_target() or state == &"Dead" or not targeting_component.should_control_facing():
+		return
+	var target_facing: float = targeting_component.facing_direction()
+	if target_facing != 0.0:
+		facing = target_facing
 
 func obtain_item(item: CoyoteItem) -> void:
 	if movement_component: movement_component.obtain_item(item)
@@ -900,7 +939,11 @@ func _physics_process(delta: float) -> void:
 		_sync_visual(0.0)
 		return
 	delta *= local_time_scale
+	if is_instance_valid(targeting_component):
+		targeting_component.update(delta)
 	if state == &"Dead":
+		if is_instance_valid(attack_assist_component):
+			attack_assist_component.clear_attack()
 		if death_controller:
 			death_controller.update(delta)
 		_sync_visual(delta)
@@ -945,6 +988,9 @@ func _physics_process(delta: float) -> void:
 
 	var is_atk_or_blk := is_attacking() or is_blocking()
 	movement_component.physics_step(delta, atk_mult, allow_coyote_departure, is_atk_or_blk, state)
+	if is_instance_valid(attack_assist_component):
+		attack_assist_component.apply_after_movement(delta)
+	_apply_targeting_facing()
 	_contact_squash_timer = maxf(0.0, _contact_squash_timer - delta)
 	_flight_stretch_timer = maxf(0.0, _flight_stretch_timer - delta)
 	if not is_on_floor() and velocity.y < 0:
@@ -990,6 +1036,7 @@ func _sync_visual(delta: float) -> void:
 		body_renderer.offhand_arm_depth = -facing
 	if is_instance_valid(weapons):
 		weapons.hand_depth = right_depth
+		weapons.attack_aim_rotation = attack_assist_component.get_weapon_aim_rotation() if is_instance_valid(attack_assist_component) else 0.0
 	if state == &"Dead" and death_controller:
 		if sdf_body_component:
 			sdf_body_component.sync_death(death_controller, delta, skeleton)

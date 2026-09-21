@@ -7,6 +7,8 @@ extends Resource
 @export var sprint_held := false
 @export var jump_pressed := false
 @export var attack_pressed := false
+@export var attack_held := false
+@export var attack_released := false
 @export var block_held := false
 
 ## Transitional action intents. Their existing equipment, weapon and debug

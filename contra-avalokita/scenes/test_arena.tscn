@@ -16,7 +16,7 @@
 [ext_resource type="Texture2D" uid="uid://dt5uyybxj30ss" path="res://assets/shelter/structure.png" id="9_f6iex"]
 [ext_resource type="PackedScene" uid="uid://b2k8y4xv6mlaq" path="res://scenes/environment/foreground_pipe_cluster.tscn" id="9_pipe"]
 [ext_resource type="PackedScene" uid="uid://bhdxbr7je0wnp" path="res://scenes/mud_character.tscn" id="10_char"]
-[ext_resource type="Script" path="res://scripts/training_enemy_controller.gd" id="11_enemy_ai"]
+[ext_resource type="Script" uid="uid://cnh4k0v3iqdp4" path="res://scripts/training_enemy_controller.gd" id="11_enemy_ai"]
 [ext_resource type="Resource" path="res://resources/grunt_score.tres" id="11_grunt_score"]
 [ext_resource type="Script" uid="uid://bfritix3gwca7" path="res://scripts/training_dummy.gd" id="12_dummy"]
 [ext_resource type="Script" uid="uid://ctpajsn6xutyt" path="res://scripts/test_dummy_target.gd" id="13_test_dummy"]
@@ -104,8 +104,8 @@ scale_max = 3.2
 color = Color(0.68, 0.75, 0.82, 0.09)
 
 [sub_resource type="Gradient" id="Gradient_abyss_mist"]
-offsets = PackedFloat32Array(0, 0.22, 0.6, 1)
-colors = PackedColorArray(0.5, 0.58, 0.68, 0, 0.42, 0.5, 0.6, 0.35, 0.32, 0.4, 0.5, 0.65, 0.22, 0.28, 0.36, 0.85)
+offsets = PackedFloat32Array(0, 0.22, 0.42, 0.6, 1)
+colors = PackedColorArray(0.5, 0.58, 0.68, 0, 0.42, 0.5, 0.6, 0.35, 0.274, 0.34480003, 0.4356, 0.742, 0.32156864, 0.4, 0.5019608, 1, 0.21960784, 0.2784314, 0.36078432, 1)
 
 [sub_resource type="GradientTexture2D" id="GradientTexture2D_abyss_mist"]
 gradient = SubResource("Gradient_abyss_mist")
@@ -235,8 +235,8 @@ scale = Vector2(1.9444025, 1.8056103)
 texture = ExtResource("7_krr3f")
 
 [node name="ShelterWallCover" parent="World/GameplayWorld/Scenery" unique_id=134312799 instance=ExtResource("21_cover")]
-position = Vector2(2346.0002, -42)
-scale = Vector2(1.9444025, 1.8056103)
+position = Vector2(2375, -30)
+scale = Vector2(2.3689775, 1.9203781)
 
 [node name="Image(14)" type="Sprite2D" parent="World/GameplayWorld/Scenery" unique_id=1503171800]
 modulate = Color(0.62, 0.68, 0.76, 1)
@@ -539,14 +539,14 @@ position = Vector2(4202, 59)
 
 [node name="Enemies" type="Node2D" parent="World/GameplayWorld" unique_id=1187555570]
 
-[node name="NpcAttackTest" parent="World/GameplayWorld/Enemies" instance=ExtResource("10_char")]
-position = Vector2(4100, 158)
-player_controlled = false
-score_credit_enabled = true
+[node name="NpcAttackTest" parent="World/GameplayWorld/Enemies" unique_id=829573107 instance=ExtResource("10_char")]
+position = Vector2(4100, 67.51379)
 score_profile = ExtResource("11_grunt_score")
+score_credit_enabled = true
+player_controlled = false
 max_health = 45.0
 
-[node name="EnemyController" type="Node" parent="World/GameplayWorld/Enemies/NpcAttackTest"]
+[node name="EnemyController" type="Node" parent="World/GameplayWorld/Enemies/NpcAttackTest" unique_id=101839340]
 script = ExtResource("11_enemy_ai")
 target_path = NodePath("../../../Player")
 
@@ -700,7 +700,8 @@ z_index = 12
 position = Vector2(500, 138)
 
 [node name="AbyssFogBand" type="Sprite2D" parent="World/EnvironmentFX/GameplayWorldFX" unique_id=1628394017]
-position = Vector2(2200, 290)
+z_index = 50
+position = Vector2(2204, 195)
 scale = Vector2(80, 1.2)
 texture = SubResource("GradientTexture2D_abyss_mist")
 
@@ -762,7 +763,6 @@ mouse_filter = 2
 color = Color(0.12, 0.18, 0.24, 0.07)
 
 [node name="WorldPostFX" type="ColorRect" parent="ScreenFX" unique_id=170376610]
-visible = false
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -772,7 +772,6 @@ mouse_filter = 2
 color = Color(1, 1, 1, 0)
 
 [node name="DamageOverlay" type="ColorRect" parent="ScreenFX" unique_id=827158708]
-visible = false
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -782,7 +781,6 @@ mouse_filter = 2
 color = Color(0.8, 0.1, 0.1, 0)
 
 [node name="FlashOverlay" type="ColorRect" parent="ScreenFX" unique_id=1893460360]
-visible = false
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -792,7 +790,6 @@ mouse_filter = 2
 color = Color(1, 1, 1, 0)
 
 [node name="Vignette" type="ColorRect" parent="ScreenFX" unique_id=2066960777]
-visible = false
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -802,7 +799,6 @@ mouse_filter = 2
 color = Color(0, 0, 0, 0.1)
 
 [node name="TransitionFX" type="ColorRect" parent="ScreenFX" unique_id=1980830649]
-visible = false
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -815,7 +811,6 @@ color = Color(0, 0, 0, 0)
 layer = 20
 
 [node name="HUD" type="Control" parent="UI" unique_id=1906953062]
-visible = false
 layout_mode = 3
 anchors_preset = 15
 anchor_right = 1.0
@@ -834,7 +829,6 @@ grow_vertical = 2
 mouse_filter = 2
 
 [node name="ItemConsole" type="PanelContainer" parent="UI/HUD" unique_id=38790460]
-visible = false
 layout_mode = 0
 offset_left = 440.0
 offset_top = 52.0

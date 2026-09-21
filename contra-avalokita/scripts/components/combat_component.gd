@@ -253,6 +253,11 @@ func start_attack(stage: int = 0) -> void:
 	combo_queued = false
 	attack_time = 0.0
 	action_state = StringName("Attack%d" % (stage + 1))
+	# Each combo segment takes its own targeting snapshot. The target may change
+	# only between segments, never while a blade is already in flight.
+	var attack_assist = character.get("attack_assist_component") if character else null
+	if is_instance_valid(attack_assist) and attack_assist.has_method("begin_attack"):
+		attack_assist.call("begin_attack")
 	var anim_name := attack_animation()
 	var anim_player: AnimationPlayer = character.get_node_or_null("AnimationPlayer") as AnimationPlayer if character else null
 	if anim_player and anim_player.has_animation(anim_name):
@@ -279,6 +284,9 @@ func cancel_attack_pose() -> void:
 		weapons.current.active = false
 		if weapons.current.hitbox:
 			weapons.current.hitbox.set_deferred("monitoring", false)
+	var attack_assist = character.get("attack_assist_component") if character else null
+	if is_instance_valid(attack_assist) and attack_assist.has_method("clear_attack"):
+		attack_assist.call("clear_attack")
 
 func advance_attack(delta: float) -> void:
 	var rate := 1.0
@@ -298,6 +306,9 @@ func advance_attack(delta: float) -> void:
 		action_state = &"None"
 		if punch_hitbox:
 			punch_hitbox.monitoring = false
+		var attack_assist = character.get("attack_assist_component") if character else null
+		if is_instance_valid(attack_assist) and attack_assist.has_method("clear_attack"):
+			attack_assist.call("clear_attack")
 
 func calculate_punch_reach() -> float:
 	var shoulder: Bone2D = _upper_arm_back_bone if combo_stage == 1 and is_instance_valid(_upper_arm_back_bone) else _upper_arm_front_bone

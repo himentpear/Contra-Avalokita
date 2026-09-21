@@ -44,6 +44,8 @@ var drop_angular_vel := 0.0
 
 var current_weapon_rot := 0.0
 var weapon_spring_vel := 0.0
+## Additive local-space pitch supplied by AttackAssistComponent while attacking.
+var attack_aim_rotation := 0.0
 
 var equipment_manager: Node = null
 
@@ -151,6 +153,11 @@ func _apply_weapon_data(weapon: MudWeapon, data: WeaponData) -> void:
 	weapon.attack_windows = data.attack_windows
 	weapon.combo_buffer_start = data.combo_buffer_start
 	weapon.feedback_weapon_type = data.feedback_weapon_type
+	weapon.reach = data.reach
+	weapon.extra_range = data.extra_range
+	weapon.max_correction = data.max_correction
+	weapon.tracking_duration = data.tracking_duration
+	weapon.vertical_range = data.vertical_range
 	if not data.attack_damages.is_empty():
 		weapon.damage = data.attack_damages[0]
 	if not data.combo_impacts.is_empty():
@@ -254,6 +261,8 @@ func sync_bone(hand_bone: Bone2D, forearm_bone: Bone2D, attack_time: float, atta
 			main_hand.rotation = current_weapon_rot
 	if carry_mode == CarryMode.BACK:
 		return
+	if attacking:
+		main_hand.rotation += attack_aim_rotation
 	var is_blocking_armed: bool = blocking
 	if current:
 		var horizontal := attacking and current.weapon_class == "blade" and current.attack_stage == 1
@@ -294,6 +303,8 @@ func sync(rig: MudRig, attack_time: float, attacking: bool, delta: float = 0.016
 	main_hand.position = rig.point(&"ArmFrontEnd")
 	if carry_mode == CarryMode.BACK:
 		return
+	if attacking:
+		main_hand.rotation += attack_aim_rotation
 	var is_blocking_armed: bool = blocking
 	if is_blocking_armed:
 		var base_guard_rot: float = -PI * 0.5 + deg_to_rad(7.0)

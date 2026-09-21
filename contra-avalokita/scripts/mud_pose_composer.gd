@@ -107,6 +107,7 @@ func evaluate(delta: float) -> void:
 	if not reaction_owns_upper and character.wall_action == &"None":
 		if character.is_attacking():
 			apply_action()
+			apply_target_aim()
 		elif block_weight > 0.001:
 			apply_block(block_weight)
 	elif character.reaction_state == &"BlockHit" and block_weight > 0.001:
@@ -117,6 +118,23 @@ func evaluate(delta: float) -> void:
 	if character.has_reaction():
 		apply_reaction(delta)
 	queue_redraw()
+
+func apply_target_aim() -> void:
+	if not is_instance_valid(character) or not character.is_attacking():
+		return
+	var assist := character.attack_assist_component
+	if not is_instance_valid(assist) or not is_instance_valid(assist.attack_target):
+		return
+	var aim: float = assist.aim_offset_y
+	var torso := character._torso_bone
+	if is_instance_valid(torso):
+		torso.rotation += deg_to_rad(4.0) * aim * weight
+	var upper_front := character._upper_arm_front_bone
+	var fore_front := character._forearm_front_bone
+	if is_instance_valid(upper_front):
+		upper_front.rotation += deg_to_rad(7.0) * aim * weight
+	if is_instance_valid(fore_front):
+		fore_front.rotation += deg_to_rad(3.0) * aim * weight
 
 func _solve_wall_chain(upper: Bone2D, lower: Bone2D, end: Bone2D, target_global: Vector2, bend_sign: float, weight: float, hint_global: Vector2 = Vector2.ZERO, is_leg: bool = false, knee_sign: float = 0.0) -> void:
 	if not is_instance_valid(upper) or not is_instance_valid(lower) or not is_instance_valid(end):

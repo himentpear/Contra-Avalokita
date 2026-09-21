@@ -13,6 +13,12 @@ extends Resource
 @export var feedback_weapon_type: String = "slash"
 @export var blade_projection: float = 1.0
 @export var blade_depth: float = 0.0
+@export_group("Target Assist")
+@export var reach := 56.0
+@export var extra_range := 14.0
+@export var max_correction := 14.0
+@export var tracking_duration := 0.08
+@export var vertical_range := 24.0
 
 static func create_default_sword() -> Resource:
 	var script: GDScript = load("res://scripts/resources/weapon_data.gd")

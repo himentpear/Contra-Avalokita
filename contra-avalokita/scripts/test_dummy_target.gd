@@ -31,6 +31,11 @@ var is_blocking := false
 var hurtbox: Area2D
 
 func _ready() -> void:
+	if not has_node("TargetAnchor"):
+		var anchor := Marker2D.new()
+		anchor.name = "TargetAnchor"
+		anchor.position = Vector2(0.0, -36.0)
+		add_child(anchor)
 	health = max_health
 	stability = max_stability
 	if dummy_type == DummyType.BLOCKING:

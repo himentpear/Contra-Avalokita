@@ -557,6 +557,9 @@ func _find_grounded_npc_spawn(desired_x: float) -> Vector2:
 	return Vector2(desired_x, MAIN_SURFACE_Y - NPC_GROUND_OFFSET_Y)
 
 func _physics_process(_delta: float) -> void:
+	_update_npc_void_deaths()
+
+func _update_npc_void_deaths() -> void:
 	var npcs: Array[MudCharacter] = []
 	if is_instance_valid(npc_attack_test):
 		npcs.append(npc_attack_test)
@@ -724,6 +727,7 @@ func trigger_camera_shake(dir: Vector2, amp: float, duration: float = 0.08) -> v
 func _process(delta: float) -> void:
 	elapsed += delta
 	frame += 1
+	_update_npc_void_deaths()
 	pickup_notice_left = maxf(0.0, pickup_notice_left - delta)
 	knockback_feedback_left = maxf(0.0, knockback_feedback_left - delta)
 	

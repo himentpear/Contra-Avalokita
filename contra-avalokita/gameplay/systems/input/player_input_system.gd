@@ -30,7 +30,15 @@ func _poll_entity(actor: Node) -> void:
 		intent.move_direction *= float(actor.get("walk_speed_ratio"))
 	intent.jump_pressed = Input.is_action_just_pressed("jump")
 	intent.attack_pressed = Input.is_action_just_pressed("attack")
+	intent.attack_held = Input.is_action_pressed("attack")
+	intent.attack_released = Input.is_action_just_released("attack")
 	intent.block_held = Input.is_action_pressed("block") if InputMap.has_action("block") else false
+	var targeting := actor.get("targeting_component") as Node
+	if is_instance_valid(targeting) and targeting.has_method("set_attack_button_state"):
+		targeting.call("set_attack_button_state", intent.attack_held)
+	if intent.attack_pressed and is_instance_valid(targeting) and targeting.has_method("interpret_attack_press"):
+		var consumed: bool = targeting.call("interpret_attack_press", bool(actor.call("is_attacking")))
+		intent.attack_pressed = not consumed
 	intent.equipment_toggle_pressed = Input.is_action_just_pressed("equipment")
 	intent.equip_sword_pressed = Input.is_action_just_pressed("weapon_sword")
 	intent.unequip_weapon_pressed = Input.is_action_just_pressed("weapon_none")

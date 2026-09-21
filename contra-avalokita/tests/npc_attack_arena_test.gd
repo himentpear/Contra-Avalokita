@@ -19,9 +19,19 @@ func run() -> void:
 	var npc: MudCharacter = arena.npc_attack_test
 	var player: MudCharacter = arena.player
 	check(is_instance_valid(npc) and npc.get_parent().name == "Enemies", "Combat test NPC is present in the authored arena")
+	var expected_fixture_spawn: Vector2 = arena._find_grounded_npc_spawn(npc.global_position.x)
+	check(is_equal_approx(npc.global_position.y, expected_fixture_spawn.y), "Fixed NPC fixture is aligned to its authored terrain")
 	var controller := npc.get_node_or_null("EnemyController") as TrainingEnemyController
 	check(controller != null and controller.actor == npc and controller.target == player, "NPC AI targets the player")
 	check(npc.is_armed() and npc.get_node_or_null("Hurtbox") is Area2D, "NPC uses the normal weapon and hurtbox")
+	var body_shape := npc.get_node_or_null("CollisionShape2D") as CollisionShape2D
+	var hurt_shape := npc.get_node_or_null("Hurtbox/CollisionShape2D") as CollisionShape2D
+	check(body_shape != null and body_shape.shape is CapsuleShape2D and not body_shape.disabled,
+		"NPC has an enabled physical body capsule")
+	check(hurt_shape != null and hurt_shape.shape is CapsuleShape2D and not hurt_shape.disabled,
+		"NPC has an enabled damage hurtbox capsule")
+	check((npc.collision_mask & 2) != 0,
+		"NPC body collision includes the character layer")
 
 	player.player_controlled = false
 	player.position = npc.position + Vector2(70.0, 0.0)
@@ -49,10 +59,10 @@ func run() -> void:
 	Input.action_release(&"spawn_enemy")
 	check(arena.real_enemies.size() == enemy_count + 1, "F3 spawns an additional attacking NPC")
 	var spawned_npc: MudCharacter = arena.real_enemies.back()
-	var expected_spawn := arena._find_grounded_npc_spawn(spawned_npc.global_position.x)
+	var expected_spawn: Vector2 = arena._find_grounded_npc_spawn(spawned_npc.global_position.x)
 	check(is_equal_approx(spawned_npc.global_position.y, expected_spawn.y), "Spawned NPC uses the terrain height at its spawn point")
 	spawned_npc.global_position.y = arena.TEST_KILL_Y + 1.0
-	await physics_frame
+	await process_frame
 	check(spawned_npc.state == &"Dead", "NPC falling below the void threshold dies")
 
 	var lethal := HitEvent.new()
