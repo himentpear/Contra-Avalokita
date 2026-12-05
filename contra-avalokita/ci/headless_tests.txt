@@ -11,3 +11,4 @@ res://tests/character_lighting_binding_test.gd
 res://tests/character_lighting_direction_test.gd
 res://tests/character_lighting_second_character_test.gd
 res://tests/character_lighting_dependency_guard_test.gd
+res://tests/terrain_rendering_lab_test.gd
